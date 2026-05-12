@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>JARVIS — AI Assistant</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --cyan: #00e5ff;
+    --blue: #0d47a1;
+    --glow: #00b8d4;
+    --bg: #020b18;
+    --panel: rgba(0, 180, 220, 0.05);
+    --border: rgba(0, 229, 255, 0.2);
+    --text: #b2ebf2;
+    --red: #ff1744;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 800px; height: 800px;
+    background: radial-gradient(circle, rgba(0,180,220,0.06) 0%, transparent 70%);
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 860px;
+    padding: 30px 20px 40px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+  }
+
+  header { text-align: center; width: 100%; }
+
+  .arc-ring {
+    position: relative;
+    width: 110px; height: 110px;
+    margin: 0 auto 16px;
+  }
+
+  .arc-ring svg {
+    width: 100%; height: 100%;
+    animation: spin 8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .arc-core {
+    position: absolute;
+    inset: 22px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #00e5ff 0%, #0288d1 50%, #01579b 100%);
+    box-shadow: 0 0 30px #00e5ff, 0 0 60px #0288d1, inset 0 0 20px rgba(255,255,255,0.2);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 20px #00e5ff, 0 0 40px #0288d1; }
+    50%       { box-shadow: 0 0 40px #00e5ff, 0 0 80px #0288d1, 0 0 120px #00b8d4; }
+  }
+
+  .title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(2rem, 6vw, 3.2rem);
+    font-weight: 900;
+    letter-spacing: 0.2em;
+    color: var(--cyan);
+    text-shadow: 0 0 20px var(--cyan), 0 0 40px var(--glow);
+  }
+
+  .subtitle {
+    font-size: 0.75rem;
+    letter-spacing: 0.25em;
+    color: rgba(0,229,255,0.5);
+    margin-top: 4px;
+  }
+
+  .setup-panel {
+    width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .setup-label {
+    font-size: 0.7rem;
+    letter-spacing: 0.15em;
+    color: rgba(0,229,255,0.6);
+  }
+
+  .setup-row { display: flex; gap: 10px; }
+
+  .setup-row input {
+    flex: 1;
+    background: rgba(0,229,255,0.05);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 14px;
+    color: var(--cyan);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.85rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .setup-row input:focus { border-color: var(--cyan); }
+
+  .btn-small {
+    background: rgba(0,229,255,0.1);
+    border: 1px solid var(--cyan);
+    border-radius: 6px;
+    color: var(--cyan);
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    padding: 10px 16px;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+
+  .btn-small:hover {
+    background: rgba(0,229,255,0.2);
+    box-shadow: 0 0 12px rgba(0,229,255,0.3);
+  }
+
+  .api-status { font-size: 0.7rem; letter-spacing: 0.1em; }
+  .api-status.ok  { color: #00e676; }
+  .api-status.err { color: var(--red); }
+
+  .status-bar {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.68rem;
+    letter-spacing: 0.12em;
+    color: rgba(0,229,255,0.4);
+    padding: 0 4px;
+  }
+
+  .status-dot {
+    display: inline-block;
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    margin-right: 6px;
+    background: #00e676;
+    box-shadow: 0 0 6px #00e676;
+    animation: blink 1.4s ease-in-out infinite;
+  }
+
+  .status-dot.off { background: #555; box-shadow: none; animation: none; }
+  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  .visualizer {
+    width: 100%;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+  }
+
+  .bar {
+    width: 4px;
+    background: var(--cyan);
+    border-radius: 2px;
+    opacity: 0.3;
+    height: 8px;
+    transition: height 0.1s;
+  }
+
+  .bar.active {
+    opacity: 1;
+    box-shadow: 0 0 6px var(--cyan);
+    animation: wave 0.6s ease-in-out infinite alternate;
+  }
+
+  @keyframes wave { from { height: 8px; } to { height: 48px; } }
+  .bar:nth-child(2n) { animation-delay: 0.1s; }
+  .bar:nth-child(3n) { animation-delay: 0.2s; }
+  .bar:nth-child(4n) { animation-delay: 0.05s; }
+  .bar:nth-child(5n) { animation-delay: 0.15s; }
+
+  .chat-window {
+    width: 100%;
+    height: 340px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    scroll-behavior: smooth;
+  }
+
+  .chat-window::-webkit-scrollbar { width: 4px; }
+  .chat-window::-webkit-scrollbar-track { background: transparent; }
+  .chat-window::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .msg {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    animation: fadeIn 0.3s ease;
+  }
+
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; } }
+
+  .msg-label { font-size: 0.6rem; letter-spacing: 0.2em; opacity: 0.5; }
+  .msg-user .msg-label { color: #80cbc4; text-align: right; }
+  .msg-jarvis .msg-label { color: var(--cyan); }
+
+  .msg-bubble {
+    padding: 10px 14px;
+    border-radius: 6px;
+    font-size: 0.88rem;
+    line-height: 1.6;
+    max-width: 85%;
+  }
+
+  .msg-user { align-items: flex-end; }
+  .msg-user .msg-bubble {
+    background: rgba(0,150,136,0.15);
+    border: 1px solid rgba(0,150,136,0.3);
+    color: #b2dfdb;
+  }
+
+  .msg-jarvis .msg-bubble {
+    background: rgba(0,229,255,0.07);
+    border: 1px solid rgba(0,229,255,0.2);
+    color: var(--text);
+  }
+
+  .typing-dots span {
+    display: inline-block;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--cyan);
+    margin: 0 2px;
+    animation: dot 1s infinite;
+  }
+  .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes dot { 0%,80%,100%{transform:scale(0.6);opacity:0.4} 40%{transform:scale(1);opacity:1} }
+
+  .input-row {
+    width: 100%;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .text-input {
+    flex: 1;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 13px 18px;
+    color: var(--cyan);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.88rem;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .text-input:focus {
+    border-color: var(--cyan);
+    box-shadow: 0 0 12px rgba(0,229,255,0.15);
+  }
+
+  .text-input::placeholder { color: rgba(0,229,255,0.25); }
+
+  .mic-btn {
+    width: 52px; height: 52px;
+    border-radius: 50%;
+    border: 2px solid var(--cyan);
+    background: rgba(0,229,255,0.08);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.2s;
+  }
+
+  .mic-btn:hover {
+    background: rgba(0,229,255,0.18);
+    box-shadow: 0 0 16px rgba(0,229,255,0.3);
+  }
+
+  .mic-btn.listening {
+    border-color: var(--red);
+    background: rgba(255,23,68,0.15);
+    box-shadow: 0 0 20px rgba(255,23,68,0.5);
+    animation: micPulse 0.8s ease-in-out infinite;
+  }
+
+  @keyframes micPulse {
+    0%,100% { box-shadow: 0 0 15px rgba(255,23,68,0.5); }
+    50%      { box-shadow: 0 0 35px rgba(255,23,68,0.8); }
+  }
+
+  .mic-btn svg { width: 22px; height: 22px; }
+
+  .send-btn {
+    width: 52px; height: 52px;
+    border-radius: 8px;
+    border: 1px solid var(--cyan);
+    background: rgba(0,229,255,0.1);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+
+  .send-btn:hover {
+    background: rgba(0,229,255,0.25);
+    box-shadow: 0 0 14px rgba(0,229,255,0.3);
+  }
+
+  .send-btn svg { width: 20px; height: 20px; }
+
+  .controls {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .ctrl-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: rgba(0,229,255,0.5);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    padding: 7px 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .ctrl-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+
+  .corner-dec {
+    position: fixed;
+    width: 60px; height: 60px;
+    opacity: 0.3;
+    pointer-events: none;
+  }
+
+  .corner-dec.tl { top: 16px; left: 16px; border-top: 2px solid var(--cyan); border-left: 2px solid var(--cyan); }
+  .corner-dec.tr { top: 16px; right: 16px; border-top: 2px solid var(--cyan); border-right: 2px solid var(--cyan); }
+  .corner-dec.bl { bottom: 16px; left: 16px; border-bottom: 2px solid var(--cyan); border-left: 2px solid var(--cyan); }
+  .corner-dec.br { bottom: 16px; right: 16px; border-bottom: 2px solid var(--cyan); border-right: 2px solid var(--cyan); }
+
+  .scanline {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+    opacity: 0.15;
+    animation: scan 4s linear infinite;
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  @keyframes scan { from { top: 0; } to { top: 100vh; } }
+</style>
+</head>
+<body>
+
+<div class="scanline"></div>
+<div class="corner-dec tl"></div>
+<div class="corner-dec tr"></div>
+<div class="corner-dec bl"></div>
+<div class="corner-dec br"></div>
+
+<div class="container">
+
+  <header>
+    <div class="arc-ring">
+      <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="50" cy="50" r="46" fill="none" stroke="rgba(0,229,255,0.15)" stroke-width="1"/>
+        <circle cx="50" cy="50" r="46" fill="none" stroke="#00e5ff" stroke-width="1.5"
+          stroke-dasharray="60 230" stroke-linecap="round"/>
+        <circle cx="50" cy="50" r="38" fill="none" stroke="rgba(0,229,255,0.1)" stroke-width="1"/>
+        <circle cx="50" cy="50" r="38" fill="none" stroke="#0288d1" stroke-width="1"
+          stroke-dasharray="30 210" stroke-linecap="round" stroke-dashoffset="90"/>
+      </svg>
+      <div class="arc-core"></div>
+    </div>
+    <div class="title">JARVIS</div>
+    <div class="subtitle">JUST A RATHER VERY INTELLIGENT SYSTEM</div>
+  </header>
+
+  <div class="setup-panel">
+    <div class="setup-label">▸ ANTHROPIC API KEY — GET FREE AT console.anthropic.com</div>
+    <div class="setup-row">
+      <input type="password" id="apiKeyInput" placeholder="sk-ant-api03-..." />
+      <button class="btn-small" onclick="saveKey()">SAVE KEY</button>
+    </div>
+    <div class="api-status" id="apiStatus">◈ NO KEY SAVED — ENTER YOUR API KEY ABOVE</div>
+  </div>
+
+  <div class="status-bar">
+    <div><span class="status-dot" id="statusDot"></span><span id="statusText">STANDBY</span></div>
+    <div id="timeDisplay"></div>
+  </div>
+
+  <div class="visualizer" id="visualizer"></div>
+
+  <div class="chat-window" id="chatWindow">
+    <div class="msg msg-jarvis">
+      <div class="msg-label">◈ JARVIS</div>
+      <div class="msg-bubble">
+        Good day. I am JARVIS — your personal AI assistant. Enter your Anthropic API key above, then speak or type your command. How may I assist you?
+      </div>
+    </div>
+  </div>
+
+  <div class="input-row">
+    <input class="text-input" id="textInput" type="text"
+      placeholder="Type a command or press the mic..."
+      onkeydown="if(event.key==='Enter') sendMessage()" />
+
+    <button class="mic-btn" id="micBtn" onclick="toggleMic()" title="Voice input">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#00e5ff" stroke-width="2" stroke-linecap="round">
+        <rect x="9" y="2" width="6" height="11" rx="3"/>
+        <path d="M5 10a7 7 0 0 0 14 0"/>
+        <line x1="12" y1="19" x2="12" y2="23"/>
+        <line x1="8" y1="23" x2="16" y2="23"/>
+      </svg>
+    </button>
+
+    <button class="send-btn" onclick="sendMessage()" title="Send">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#00e5ff" stroke-width="2" stroke-linecap="round">
+        <line x1="22" y1="2" x2="11" y2="13"/>
+        <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+      </svg>
+    </button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl-btn" onclick="toggleVoice()">🔊 VOICE: <span id="voiceToggle">ON</span></button>
+    <button class="ctrl-btn" onclick="clearChat()">⌫ CLEAR CHAT</button>
+    <button class="ctrl-btn" onclick="stopSpeaking()">⏹ STOP SPEECH</button>
+  </div>
+
+</div>
+
+<script>
+let apiKey = localStorage.getItem('jarvis_key') || '';
+let isListening = false;
+let voiceEnabled = true;
+let recognition = null;
+let chatHistory = [];
+
+window.onload = () => {
+  buildVisualizer();
+  updateClock();
+  setInterval(updateClock, 1000);
+  if (apiKey) {
+    document.getElementById('apiKeyInput').value = apiKey;
+    setApiStatus(true);
+  }
+  initRecognition();
+};
+
+function buildVisualizer() {
+  const v = document.getElementById('visualizer');
+  for (let i = 0; i < 28; i++) {
+    const b = document.createElement('div');
+    b.className = 'bar';
+    b.style.animationDelay = (Math.random() * 0.5) + 's';
+    b.style.animationDuration = (0.4 + Math.random() * 0.4) + 's';
+    v.appendChild(b);
+  }
+}
+
+function setVisualizer(on) {
+  document.querySelectorAll('.bar').forEach(b => b.classList.toggle('active', on));
+}
+
+function updateClock() {
+  const now = new Date();
+  document.getElementById('timeDisplay').textContent =
+    now.toLocaleTimeString('en-US', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+}
+
+function saveKey() {
+  const val = document.getElementById('apiKeyInput').value.trim();
+  if (!val.startsWith('sk-ant')) {
+    setApiStatus(false, 'INVALID KEY FORMAT');
+    return;
+  }
+  apiKey = val;
+  localStorage.setItem('jarvis_key', apiKey);
+  setApiStatus(true);
+}
+
+function setApiStatus(ok, msg) {
+  const el = document.getElementById('apiStatus');
+  if (ok) {
+    el.className = 'api-status ok';
+    el.textContent = '◈ API KEY SAVED — SYSTEM READY';
+  } else {
+    el.className = 'api-status err';
+    el.textContent = '◈ ERROR: ' + (msg || 'KEY NOT VALID');
+  }
+}
+
+function setStatus(text, active = false) {
+  document.getElementById('statusText').textContent = text;
+  document.getElementById('statusDot').className = 'status-dot' + (active ? '' : ' off');
+}
+
+function initRecognition() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return;
+  recognition = new SR();
+  recognition.continuous = false;
+  recognition.interimResults = false;
+  recognition.lang = 'en-US';
+  recognition.onresult = e => {
+    const text = e.results[0][0].transcript;
+    document.getElementById('textInput').value = text;
+    stopListening();
+    sendMessage();
+  };
+  recognition.onend = () => stopListening();
+  recognition.onerror = () => stopListening();
+}
+
+function toggleMic() {
+  if (isListening) stopListening();
+  else startListening();
+}
+
+function startListening() {
+  if (!recognition) { alert('Voice not supported. Please use Google Chrome.'); return; }
+  isListening = true;
+  recognition.start();
+  document.getElementById('micBtn').classList.add('listening');
+  setStatus('LISTENING...', true);
+  setVisualizer(true);
+}
+
+function stopListening() {
+  isListening = false;
+  if (recognition) try { recognition.stop(); } catch(e) {}
+  document.getElementById('micBtn').classList.remove('listening');
+  setStatus('STANDBY');
+  setVisualizer(false);
+}
+
+function addMessage(role, text) {
+  const win = document.getElementById('chatWindow');
+  const div = document.createElement('div');
+  div.className = 'msg msg-' + (role === 'user' ? 'user' : 'jarvis');
+  const label = document.createElement('div');
+  label.className = 'msg-label';
+  label.textContent = role === 'user' ? '◈ YOU' : '◈ JARVIS';
+  const bubble = document.createElement('div');
+  bubble.className = 'msg-bubble';
+  bubble.textContent = text;
+  div.appendChild(label);
+  div.appendChild(bubble);
+  win.appendChild(div);
+  win.scrollTop = win.scrollHeight;
+}
+
+function addTyping() {
+  const win = document.getElementById('chatWindow');
+  const div = document.createElement('div');
+  div.className = 'msg msg-jarvis';
+  div.id = 'typingIndicator';
+  const label = document.createElement('div');
+  label.className = 'msg-label';
+  label.textContent = '◈ JARVIS';
+  const bubble = document.createElement('div');
+  bubble.className = 'msg-bubble typing-dots';
+  bubble.innerHTML = '<span></span><span></span><span></span>';
+  div.appendChild(label);
+  div.appendChild(bubble);
+  win.appendChild(div);
+  win.scrollTop = win.scrollHeight;
+}
+
+function removeTyping() {
+  const el = document.getElementById('typingIndicator');
+  if (el) el.remove();
+}
+
+function clearChat() {
+  document.getElementById('chatWindow').innerHTML = '';
+  chatHistory = [];
+  addMessage('jarvis', 'Chat cleared. Ready for new commands.');
+}
+
+function speak(text) {
+  if (!voiceEnabled) return;
+  window.speechSynthesis.cancel();
+  const utt = new SpeechSynthesisUtterance(text);
+  utt.rate = 0.95;
+  utt.pitch = 0.85;
+  utt.volume = 1;
+  const voices = window.speechSynthesis.getVoices();
+  const preferred = voices.find(v =>
+    v.name.includes('Google UK English Male') ||
+    v.name.includes('Daniel') ||
+    v.name.includes('Alex')
+  );
+  if (preferred) utt.voice = preferred;
+  utt.onstart = () => setVisualizer(true);
+  utt.onend = () => { setVisualizer(false); setStatus('STANDBY'); };
+  window.speechSynthesis.speak(utt);
+}
+
+function stopSpeaking() {
+  window.speechSynthesis.cancel();
+  setVisualizer(false);
+  setStatus('STANDBY');
+}
+
+function toggleVoice() {
+  voiceEnabled = !voiceEnabled;
+  document.getElementById('voiceToggle').textContent = voiceEnabled ? 'ON' : 'OFF';
+  if (!voiceEnabled) window.speechSynthesis.cancel();
+}
+
+async function sendMessage() {
+  const input = document.getElementById('textInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+
+  if (!apiKey) {
+    addMessage('jarvis', 'Please enter and save your Anthropic API key first.');
+    return;
+  }
+
+  addMessage('user', text);
+  chatHistory.push({ role: 'user', content: text });
+  addTyping();
+  setStatus('PROCESSING...', true);
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1024,
+        system: `You are JARVIS, a sophisticated AI assistant inspired by Iron Man's AI. You speak in a calm, precise, slightly formal British manner. Keep responses concise and helpful. Address the user respectfully. Do not use markdown formatting — plain text only.`,
+        messages: chatHistory.slice(-10)
+      })
+    });
+
+    const data = await res.json();
+    if (data.error) throw new Error(data.error.message);
+
+    const reply = data.content[0].text;
+    chatHistory.push({ role: 'assistant', content: reply });
+    removeTyping();
+    addMessage('jarvis', reply);
+    setStatus('RESPONDING...', true);
+    speak(reply);
+
+  } catch (err) {
+    removeTyping();
+    addMessage('jarvis', 'I encountered an error: ' + err.message);
+    setStatus('ERROR', false);
+  }
+}
+</script>
+</body>
+</html>
